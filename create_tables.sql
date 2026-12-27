@@ -73,14 +73,14 @@ CREATE TABLE employee_tax_history(
   tax_rate DECIMAL (5,4) NULL,
   effective_from DATE NOT NULL,
   effective_to DATE NULL,
-  UNIQUE (employee_id, employee_tax_history_id),
-  CONSTRAINT check_tax_history CHECK (effective_to IS NULL OR effective_to >= effective_from)
+  UNIQUE (employee_tax_history_id, employee_id),
+  CONSTRAINT check_tax_history CHECK (effective_to IS NULL OR effective_to >= effective_from),
   EXCLUDE USING gist (
    employee_id WITH =,
    daterange(  effective_from, effective_to, '[]') WITH &&)
   );
 
-ALTER TABLE employee_tax_history CREATE CONSTRAINT check_tax_negative CHECK (tax_rate IS NULL OR tax_rate BETWEEN 0 AND 1);
+ALTER TABLE employee_tax_history ADD CONSTRAINT check_tax_negative CHECK (tax_rate IS NULL OR tax_rate BETWEEN 0 AND 1);
 
 CREATE TABLE payroll_items(
   payroll_item_id INT PRIMARY KEY,
@@ -90,6 +90,9 @@ CREATE TABLE payroll_items(
   gross_pay DECIMAL (12,2) NOT NULL,
   tax_withheld DECIMAL (12,2) NOT NULL,
   net_pay DECIMAL (12,2) NOT NULL,
+  employee_salary_history_id INT NOT NULL,
+  employee_tax_history_id INT NOT NULL,
+  employee_positions_history_id INT NOT NULL,
   FOREIGN KEY (employee_salary_history_id, employee_id) REFERENCES employee_salary_history (employee_salary_history_id, employee_id),
   FOREIGN KEY (employee_tax_history_id, employee_id) REFERENCES employee_tax_history (employee_tax_history_id, employee_id),
   FOREIGN KEY (employee_positions_history_id, employee_id) REFERENCES employee_positions_history (employee_positions_history_id, employee_id),
