@@ -19,6 +19,12 @@ CREATE TABLE employees (
   );
 
 ALTER TABLE employees
+ADD CONSTRAINT chk_employee_dates
+CHECK (
+    date_of_birth < hire_date
+);
+
+ALTER TABLE employees
 ADD CONSTRAINT chk_no_self_manager
 CHECK (manager_id IS NULL OR manager_id <> employee_id);
 
@@ -37,12 +43,11 @@ CREATE TABLE employee_salary_history(
   employee_id INT NOT NULL REFERENCES employees (employee_id),
   UNIQUE (employee_salary_history_id, employee_id),
   CONSTRAINT check_employee_salary_history CHECK (effective_to IS NULL OR effective_to >= effective_from),
+  CHECK (amount > 0),
   EXCLUDE USING gist (
    employee_id WITH =,
    daterange(  effective_from, effective_to, '[]') WITH &&)
   );
-
-ALTER TABLE employee_salary_history ADD CONSTRAINT check_salary_negative CHECK (amount >= 0);
 
 CREATE INDEX idx_salaries_employees_dates ON employee_salary_history (employee_id, effective_from,effective_to);
 
@@ -87,6 +92,7 @@ CREATE TABLE payroll_items(
   employee_id INT NOT NULL REFERENCES employees (employee_id),
   period_start DATE NOT NULL,
   period_end DATE NOT NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'KZT',
   gross_pay DECIMAL (12,2) NOT NULL,
   tax_withheld DECIMAL (12,2) NOT NULL,
   net_pay DECIMAL (12,2) NOT NULL,
@@ -96,7 +102,7 @@ CREATE TABLE payroll_items(
   FOREIGN KEY (employee_salary_history_id, employee_id) REFERENCES employee_salary_history (employee_salary_history_id, employee_id),
   FOREIGN KEY (employee_tax_history_id, employee_id) REFERENCES employee_tax_history (employee_tax_history_id, employee_id),
   FOREIGN KEY (employee_positions_history_id, employee_id) REFERENCES employee_positions_history (employee_positions_history_id, employee_id),
-  CONSTRAINT chk_tax_pay CHECK (gross_pay-tax_withheld=net_pay)
+  CONSTRAINT chk_tax_pay CHECK (gross_pay-tax_withheld=net_pay),
   CONSTRAINT check_payroll_date CHECK (period_end >= period_start)
   );
 
