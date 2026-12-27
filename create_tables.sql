@@ -18,6 +18,10 @@ CREATE TABLE employees (
   department_id INT REFERENCES department (department_id)
   );
 
+ALTER TABLE employees
+ADD CONSTRAINT chk_no_self_manager
+CHECK (manager_id IS NULL OR manager_id <> employee_id);
+
 ALTER TABLE department
 ADD CONSTRAINT department_manager
 FOREIGN KEY (manager_id) REFERENCES employees(employee_id);
@@ -38,6 +42,8 @@ CREATE TABLE employee_salary_history(
    daterange(  effective_from, effective_to, '[]') WITH &&)
   );
 
+ALTER TABLE employee_salary_history ADD CONSTRAINT check_salary_negative CHECK (amount >= 0);
+
 CREATE INDEX idx_salaries_employees_dates ON employee_salary_history (employee_id, effective_from,effective_to);
 
 CREATE TABLE positions(
@@ -54,7 +60,10 @@ CREATE TABLE employee_positions_history(
   job_end_date DATE NULL,
   change_position_reason VARCHAR(100),
   UNIQUE (employee_positions_history_id, employee_id),
-  CONSTRAINT check_positions_history CHECK (job_end_date IS NULL OR job_end_date >= job_start_date)
+  CONSTRAINT check_positions_history CHECK (job_end_date IS NULL OR job_end_date >= job_start_date),
+  EXCLUDE USING gist (
+   employee_id WITH =,
+   daterange(  job_start_date, job_end_date, '[]') WITH &&)
   );
 
 CREATE TABLE employee_tax_history(
@@ -66,7 +75,12 @@ CREATE TABLE employee_tax_history(
   effective_to DATE NULL,
   UNIQUE (employee_id, employee_tax_history_id),
   CONSTRAINT check_tax_history CHECK (effective_to IS NULL OR effective_to >= effective_from)
+  EXCLUDE USING gist (
+   employee_id WITH =,
+   daterange(  effective_from, effective_to, '[]') WITH &&)
   );
+
+ALTER TABLE employee_tax_history CREATE CONSTRAINT check_tax_negative CHECK (tax_rate IS NULL OR tax_rate BETWEEN 0 AND 1);
 
 CREATE TABLE payroll_items(
   payroll_item_id INT PRIMARY KEY,
@@ -76,12 +90,12 @@ CREATE TABLE payroll_items(
   gross_pay DECIMAL (12,2) NOT NULL,
   tax_withheld DECIMAL (12,2) NOT NULL,
   net_pay DECIMAL (12,2) NOT NULL,
-  employee_positions_history_id INT NOT NULL REFERENCES employee_positions_history (employee_positions_history_id),
-  employee_salary_history_id INT NOT NULL REFERENCES employee_salary_history (employee_salary_history_id),
-  employee_tax_history_id INT NOT NULL REFERENCES employee_tax_history (employee_tax_history_id),
   FOREIGN KEY (employee_salary_history_id, employee_id) REFERENCES employee_salary_history (employee_salary_history_id, employee_id),
   FOREIGN KEY (employee_tax_history_id, employee_id) REFERENCES employee_tax_history (employee_tax_history_id, employee_id),
   FOREIGN KEY (employee_positions_history_id, employee_id) REFERENCES employee_positions_history (employee_positions_history_id, employee_id),
   CONSTRAINT chk_tax_pay CHECK (gross_pay-tax_withheld=net_pay)
+  CONSTRAINT check_payroll_date CHECK (period_end >= period_start)
   );
-  
+
+ALTER TABLE payroll_items
+ADD CONSTRAINT check_payroll_negative CHECK (gross_pay >= 0 AND tax_withheld >= 0 AND net_pay>=0 AND tax_withheld <= gross_pay);
